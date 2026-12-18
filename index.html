@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ハンズオン：メラノーマ病期分類アプリを作る</title>
+<style>
+  body { font-family: sans-serif; max-width: 680px; margin: 0 auto; padding: 16px; color: #222; line-height: 1.7; }
+  h1 { font-size: 1.35em; border-bottom: 3px solid #c00; padding-bottom: 6px; }
+  h2 { font-size: 1.15em; margin-top: 32px; }
+  h2 .num { display: inline-block; background: #222; color: #fff; border-radius: 50%; width: 1.6em; height: 1.6em; text-align: center; line-height: 1.6em; margin-right: 6px; }
+  button, .btn { box-sizing: border-box; display: block; width: 100%; padding: 14px; margin: 10px 0; font-size: 1.05em; border: none; border-radius: 8px; background: #c00; color: #fff; text-align: center; text-decoration: none; }
+  button.sub { background: #555; }
+  textarea { width: 100%; height: 220px; font-size: 0.85em; box-sizing: border-box; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+  th, td { border: 1px solid #bbb; padding: 6px; text-align: left; vertical-align: top; }
+  th { background: #eee; }
+  .warn { border-left: 4px solid #c00; padding: 4px 12px; background: #fafafa; }
+  details { margin: 8px 0; }
+  summary { cursor: pointer; color: #c00; }
+  code { background: #eee; padding: 1px 4px; }
+</style>
+</head>
+<body>
+
+<h1>ハンズオン：メラノーマ病期分類アプリを作る</h1>
+<p>ChatGPT にアプリのコードを書いてもらい、パソコンのテキストエディタ（メモ帳など、文字だけを書くソフト）に貼って保存します。保存した1つのファイルは、インターネットにつながっていないパソコンでも動きます。</p>
+<p class="warn">患者さんの情報は、ChatGPT にも作ったアプリにも入れないでください。アプリは教育用で、診療の判断には使いません。</p>
+
+<h2><span class="num">1</span>携帯：プロンプトを自分にメールで送る</h2>
+<p>プロンプトは、ChatGPT への頼みごとの文章です。下のボタンを押すとメールアプリが開きます。宛先に、パソコンで読める自分のアドレスを入れて送ってください。</p>
+<a class="btn" id="mail" href="#">自分にメールで送る</a>
+<button class="sub" id="copy">プロンプトをコピーする</button>
+<details><summary>プロンプトの全文を見る</summary>
+<textarea id="prompt" readonly>
+次の条件で、メラノーマの病期分類アプリを HTML で作ってください。
+
+【形式】
+- HTML・CSS・JavaScript を1つのファイルにまとめる。外部のライブラリ・CDN・画像・フォントは使わない（インターネットのないパソコンで動かすため）
+- 先頭に <meta charset="UTF-8"> を入れる
+- 画面の文字は日本語
+- コードは1つのコードブロックで、省略せず全部出す
+
+【入力】
+- 病期の種類：病理病期（pStage）／臨床病期（cStage）の切り替え
+- 原発巣：浸潤性／上皮内（in situ）＝Tis／原発巣なし・不明＝T0
+- 腫瘍の厚さ（mm、小数第2位まで）と潰瘍の有無（浸潤性のときだけ使う）
+- 転移リンパ節の数、臨床的に見つかったリンパ節があるか、癒合リンパ節があるか
+- 衛星病変・in-transit 転移・微小衛星病変があるか
+- 遠隔転移の最も進んだ部位：なし／皮膚・軟部組織・所属外リンパ節／肺／中枢神経以外の内臓／中枢神経
+- LDH：未測定／正常／高値
+
+【出力】
+- T・N・M の分類と病期を、入力を変えるたびにすぐ表示する
+- 画面の下に「教育用。診療の判断には使わない。患者情報は入力しない」と表示する
+
+【分類のルール（AJCC 第8版）】
+T分類（厚さは 0.1 mm 単位に四捨五入してから判定。例：0.75 mm → 0.8 mm）
+- T1a：0.8 mm 未満で潰瘍なし
+- T1b：0.8 mm 未満で潰瘍あり、または 0.8〜1.0 mm（潰瘍は問わない）
+- T2：1.0 mm を超え 2.0 mm 以下、T3：2.0 mm を超え 4.0 mm 以下、T4：4.0 mm を超える。潰瘍なしが a、ありが b
+
+N分類（衛星病変・in-transit 転移・微小衛星病変をまとめて「MSI」と呼ぶ）
+- N0：転移なし
+- N1a：1個、臨床的に見つかっていない（センチネルリンパ節生検で発見）、MSIなし
+- N1b：1個、臨床的に見つかった、MSIなし
+- N1c：リンパ節転移なし、MSIあり
+- N2a：2〜3個、すべて臨床的に見つかっていない、MSIなし
+- N2b：2〜3個、1個以上が臨床的に見つかった、MSIなし
+- N2c：1個、MSIあり
+- N3a：4個以上、すべて臨床的に見つかっていない、MSIなし
+- N3b：4個以上で1個以上が臨床的に見つかった、または癒合リンパ節あり、MSIなし
+- N3c：2個以上、または癒合リンパ節あり、MSIあり
+
+M分類
+- M0：なし、M1a：皮膚・軟部組織・所属外リンパ節、M1b：肺、M1c：中枢神経以外の内臓、M1d：中枢神経
+- LDH が正常なら末尾に (0)、高値なら (1)、未測定なら何も付けない
+
+病理病期（pStage）
+- 0：Tis N0 M0
+- IA：T1a N0、T1b N0
+- IB：T2a N0
+- IIA：T2b N0、T3a N0
+- IIB：T3b N0、T4a N0
+- IIC：T4b N0
+- IIIA：T1a・T1b・T2a で N1a または N2a
+- IIIB：T0 で N1b・N1c ／ T1a・T1b・T2a で N1b・N1c・N2b ／ T2b・T3a で N1a〜N2b
+- IIIC：T0 で N2b・N2c・N3b・N3c ／ T1a〜T3a で N2c または N3a・N3b・N3c ／ T3b・T4a で N1 以上すべて ／ T4b で N1a〜N2c
+- IIID：T4b で N3a・N3b・N3c
+- IV：M1 ならすべて
+- 上のどれにも当てはまらない組み合わせは「表にない組み合わせ」と表示する
+
+臨床病期（cStage）
+- 0：Tis N0 M0
+- IA：T1a N0
+- IB：T1b N0、T2a N0
+- IIA：T2b N0、T3a N0
+- IIB：T3b N0、T4a N0
+- IIC：T4b N0
+- III：N1 以上（T は問わない）で M0
+- IV：M1 ならすべて
+</textarea>
+</details>
+
+<h2><span class="num">2</span>パソコン：ChatGPT にプロンプトを貼る</h2>
+<ol>
+  <li>パソコンで、届いたメールを開き、プロンプトをコピーします。</li>
+  <li>ブラウザで <code>chatgpt.com</code> を開き、プロンプトを貼り付けて送ります。</li>
+  <li>答えの中にコードが出てきたら、コードの右上の「コピー」を押します。</li>
+</ol>
+<p>右側に別の画面（Canvas）が開いた場合も、そこにあるコードを全部コピーしてください。</p>
+
+<h2><span class="num">3</span>パソコン：テキストエディタに貼って保存する</h2>
+<table>
+  <tr><th>Windows（メモ帳）</th><th>Mac（テキストエディット）</th></tr>
+  <tr>
+    <td>
+      1. メモ帳を開き、コードを貼る<br>
+      2. 「名前を付けて保存」<br>
+      3. ファイルの種類を「<b>すべてのファイル</b>」にする<br>
+      4. ファイル名を <code>melanoma.html</code>、文字コードを <b>UTF-8</b> にして保存
+    </td>
+    <td>
+      1. テキストエディットで新規書類を開く<br>
+      2. メニューの「フォーマット」→「<b>標準テキストにする</b>」<br>
+      3. コードを貼る<br>
+      4. ファイル名を <code>melanoma.html</code> にして保存（「.txt を付ける」が出たら「.html を使用」）
+    </td>
+  </tr>
+</table>
+<p>保存したファイルをダブルクリックすると、ブラウザでアプリが開きます。</p>
+<details><summary>うまく開かないとき</summary>
+<ul>
+  <li>文字が化ける → 保存のときの文字コードが UTF-8 か確かめる</li>
+  <li>コードがそのまま表示される → ファイル名が <code>melanoma.html.txt</code> になっていないか、リッチテキストのまま保存していないか確かめる</li>
+  <li>画面が途中で切れている → ChatGPT に「コードが途中で切れています。省略せず全部出してください」と頼む</li>
+</ul>
+</details>
+
+<h2><span class="num">4</span>答えが正しいか確かめる</h2>
+<p>次の症例を入れて、アプリの答えが正解と合うか確かめます。</p>
+<table>
+  <tr><th></th><th>所見</th><th>病期の種類</th></tr>
+  <tr><td>症例1</td><td>厚さ 0.6 mm、潰瘍あり。センチネルリンパ節生検で転移なし。遠隔転移なし</td><td>病理病期</td></tr>
+  <tr><td>症例2</td><td>厚さ 1.5 mm、潰瘍なし。センチネルリンパ節生検で1個に転移（触診・画像では見つかっていない）。遠隔転移なし</td><td>病理病期</td></tr>
+  <tr><td>症例3</td><td>厚さ 4.5 mm、潰瘍あり。触知するリンパ節転移が4個。遠隔転移なし</td><td>病理病期</td></tr>
+  <tr><td>余裕があれば</td><td>厚さ 0.75 mm、潰瘍なし。リンパ節転移なし。遠隔転移なし</td><td>臨床病期</td></tr>
+</table>
+<details><summary>正解を見る</summary>
+<table>
+  <tr><th></th><th>分類</th><th>病期</th></tr>
+  <tr><td>症例1</td><td>pT1b N0 M0</td><td>IA（臨床病期なら IB）</td></tr>
+  <tr><td>症例2</td><td>pT2a N1a M0</td><td>IIIA</td></tr>
+  <tr><td>症例3</td><td>pT4b N3b M0</td><td>IIID</td></tr>
+  <tr><td>余裕があれば</td><td>cT1b N0 M0（0.8 mm に丸める）</td><td>IB</td></tr>
+</table>
+</details>
+<p>合わないときは、どこが違うかを ChatGPT に伝えて直してもらいます。例：「厚さ 0.6 mm・潰瘍ありの病理病期が IB になっています。AJCC 第8版では IA です。直してください」</p>
+
+<h2>どうしても動かないとき</h2>
+<p><a href="reference.html">完成版のアプリ</a>を開いて、症例を試してください。</p>
+
+<h2>あとで</h2>
+<ul>
+  <li>保存した <code>melanoma.html</code> は1つのファイルで動くので、ネットにつながらないパソコンでも開けます。電子カルテ端末に入れるときは、USB メモリの使用など各施設の決まりに従ってください。</li>
+  <li>出典：Gershenwald JE, et al. Melanoma staging: Evidence-based changes in the AJCC eighth edition cancer staging manual. CA Cancer J Clin 2017;67:472-492.</li>
+</ul>
+
+<script>
+var promptText = document.getElementById('prompt').value.trim();
+var pageUrl = location.href.split('#')[0];
+var body = 'このページ: ' + pageUrl + '\n\n--- ここから下をコピーして ChatGPT に貼る ---\n\n' + promptText;
+document.getElementById('mail').href = 'mailto:?subject=' + encodeURIComponent('メラノーマ病期分類アプリのプロンプト') + '&body=' + encodeURIComponent(body);
+document.getElementById('copy').addEventListener('click', function () {
+  var btn = this;
+  navigator.clipboard.writeText(promptText).then(function () { btn.textContent = 'コピーしました'; });
+});
+</script>
+</body>
+</html>

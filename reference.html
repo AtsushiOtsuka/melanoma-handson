@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>メラノーマ病期分類（AJCC第8版）完成版</title>
+<style>
+  body { font-family: sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 1.3em; }
+  fieldset { border: 1px solid #ccc; margin: 12px 0; padding: 8px 12px; }
+  label { display: block; margin: 6px 0; }
+  .result { border: 2px solid #222; padding: 12px; margin-top: 16px; font-size: 1.1em; }
+  .stage { font-size: 1.8em; font-weight: bold; color: #c00; }
+  .note { color: #666; font-size: 0.85em; margin-top: 24px; }
+</style>
+</head>
+<body>
+<h1>メラノーマ病期分類（AJCC 第8版）</h1>
+
+<fieldset>
+  <legend>病期の種類</legend>
+  <label><input type="radio" name="kind" value="p" checked> 病理病期（pStage）</label>
+  <label><input type="radio" name="kind" value="c"> 臨床病期（cStage）</label>
+</fieldset>
+
+<fieldset>
+  <legend>原発巣</legend>
+  <label>種類
+    <select id="primary">
+      <option value="invasive">浸潤性（厚さを入力）</option>
+      <option value="tis">上皮内（in situ）</option>
+      <option value="t0">原発巣なし・不明</option>
+    </select>
+  </label>
+  <label>腫瘍の厚さ（mm） <input type="number" id="thickness" step="0.01" min="0" value="0.5"></label>
+  <label><input type="checkbox" id="ulcer"> 潰瘍あり</label>
+</fieldset>
+
+<fieldset>
+  <legend>所属リンパ節</legend>
+  <label>転移リンパ節の数 <input type="number" id="nodes" min="0" step="1" value="0"></label>
+  <label><input type="checkbox" id="detected"> 臨床的に見つかったリンパ節がある（触診・画像）</label>
+  <label><input type="checkbox" id="matted"> 癒合リンパ節がある</label>
+  <label><input type="checkbox" id="msi"> 衛星病変・in-transit 転移・微小衛星病変がある</label>
+</fieldset>
+
+<fieldset>
+  <legend>遠隔転移</legend>
+  <label>最も進んだ部位
+    <select id="mSite">
+      <option value="M0">なし</option>
+      <option value="M1a">皮膚・軟部組織・所属外リンパ節</option>
+      <option value="M1b">肺</option>
+      <option value="M1c">中枢神経以外の内臓</option>
+      <option value="M1d">中枢神経</option>
+    </select>
+  </label>
+  <label>LDH
+    <select id="ldh">
+      <option value="">未測定</option>
+      <option value="(0)">正常</option>
+      <option value="(1)">高値</option>
+    </select>
+  </label>
+</fieldset>
+
+<div class="result" id="result"></div>
+
+<p class="note">教育用です。診療の判断には使わないでください。患者情報は入力しないでください。<br>
+出典: Gershenwald JE, et al. CA Cancer J Clin 2017;67:472-492（AJCC Cancer Staging Manual 第8版）</p>
+
+<script>
+// ---- 判定ロジック（画面に依存しない） ----
+function roundThickness(mm) {
+  // AJCC: 0.1 mm 単位に四捨五入（0.75 → 0.8）。toFixed で浮動小数の誤差を消す
+  return Math.round(parseFloat((mm * 10).toFixed(6))) / 10;
+}
+
+function tCategory(primary, mm, ulcer) {
+  if (primary === 'tis') return 'Tis';
+  if (primary === 't0') return 'T0';
+  var t = roundThickness(mm);
+  if (t <= 1.0) return (t < 0.8 && !ulcer) ? 'T1a' : 'T1b';
+  var n = t <= 2.0 ? 'T2' : t <= 4.0 ? 'T3' : 'T4';
+  return n + (ulcer ? 'b' : 'a');
+}
+
+function nCategory(count, detected, matted, msi) {
+  if (matted) return msi ? 'N3c' : 'N3b';
+  if (msi) return count === 0 ? 'N1c' : count === 1 ? 'N2c' : 'N3c';
+  if (count === 0) return 'N0';
+  var level = count === 1 ? 'N1' : count <= 3 ? 'N2' : 'N3';
+  return level + (detected ? 'b' : 'a');
+}
+
+var CLINICAL_N0 = { Tis: '0', T1a: 'IA', T1b: 'IB', T2a: 'IB', T2b: 'IIA', T3a: 'IIA', T3b: 'IIB', T4a: 'IIB', T4b: 'IIC' };
+var PATH_N0     = { Tis: '0', T1a: 'IA', T1b: 'IA', T2a: 'IB', T2b: 'IIA', T3a: 'IIA', T3b: 'IIB', T4a: 'IIB', T4b: 'IIC' };
+var NA = '表にない組み合わせ';
+
+function pathStageIII(T, N) {
+  if (T === 'T0') {
+    if (N === 'N1b' || N === 'N1c') return 'IIIB';
+    if (['N2b', 'N2c', 'N3b', 'N3c'].indexOf(N) >= 0) return 'IIIC';
+    return NA;
+  }
+  if (T === 'Tis') return NA;
+  if (T === 'T4b') return N.indexOf('N3') === 0 ? 'IIID' : 'IIIC';
+  if (T === 'T3b' || T === 'T4a') return 'IIIC';
+  if (N === 'N2c' || N.indexOf('N3') === 0) return 'IIIC';
+  if (T === 'T2b' || T === 'T3a') return 'IIIB';
+  // T1a, T1b, T2a
+  return (N === 'N1a' || N === 'N2a') ? 'IIIA' : 'IIIB';
+}
+
+function stage(kind, T, N, M) {
+  if (M !== 'M0') return 'IV';
+  if (N === 'N0') {
+    var table = kind === 'c' ? CLINICAL_N0 : PATH_N0;
+    return table[T] || NA;
+  }
+  return kind === 'c' ? 'III' : pathStageIII(T, N);
+}
+
+// ---- 画面 ----
+if (typeof document !== 'undefined') {
+  var $ = function (id) { return document.getElementById(id); };
+  var update = function () {
+    var kind = document.querySelector('input[name=kind]:checked').value;
+    var primary = $('primary').value;
+    $('thickness').disabled = $('ulcer').disabled = primary !== 'invasive';
+    var T = tCategory(primary, parseFloat($('thickness').value) || 0, $('ulcer').checked);
+    var N = nCategory(parseInt($('nodes').value, 10) || 0, $('detected').checked, $('matted').checked, $('msi').checked);
+    var M = $('mSite').value;
+    var Mtxt = M === 'M0' ? 'M0' : M + $('ldh').value;
+    var prefix = kind === 'c' ? 'c' : 'p';
+    $('result').innerHTML = prefix + T + ' ' + prefix + N + ' ' + Mtxt +
+      '<br>' + (kind === 'c' ? '臨床病期' : '病理病期') + '：<span class="stage">' + stage(kind, T, N, M) + '</span>';
+  };
+  document.querySelectorAll('input, select').forEach(function (el) { el.addEventListener('input', update); });
+  update();
+}
+</script>
+</body>
+</html>
